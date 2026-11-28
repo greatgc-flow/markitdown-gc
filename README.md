@@ -65,6 +65,32 @@ conda create -n markitdown python=3.12
 conda activate markitdown
 ```
 
+## Local-only batch conversion
+
+Use the local-only batch to produce Markdown from inputs whose selected content can be preserved mechanically. Put any number of files and folders on the command line or pass a UTF-8 JSON array of paths.
+
+```sh
+markitdown-gc --local-only --dry-run ./inbox
+markitdown-gc --local-only ./inbox ./report.pdf -o ./markdown
+markitdown-gc --local-only --input-list paths.json -o ./markdown --full-paths
+markitdown-gc --local-only ./legacy-text --charset cp949 -o ./markdown
+```
+
+Files eligible for complete conversion go into `Complete/`. Each conversion run creates `Reports/<run>/results.json` and an Excel-friendly UTF-8 `exceptions.csv` with a reason and follow-up for each exclusion, file error, or ZIP member that needs attention. Inputs stay in place. Relative paths are standard, and `--full-paths` adds a source path that can be opened directly. An identical note is reused, and a different existing note is reported as a conflict. Preview performs the same content checks and writes its JSON report to stdout. Exit status `0` includes ordinary exclusions, while `2` signals bad arguments or an input/output or conversion error.
+
+| Input | Local-only policy |
+| --- | --- |
+| Text PDF | Copy the verified existing text with page boundaries. A scanned or mixed page excludes the entire PDF. Unresolved layers, attachments, protected files and incomplete inspections are reported. |
+| DOCX, PPTX, HWPX | Convert supported text, headings and simple tables when checks can account for the content. Visual objects, merged structures, external relationships and other unsupported document features go to review. |
+| Text-only HWP 5.x | Read verified BodyText sections and preserve the text with section boundaries. Unsupported records, protected documents, embedded objects and other streams that may contain content go to review. |
+| XLSX | Record sheet names, cell coordinates, scalar values and formula text. The report flags unhandled features such as embedded objects, drawings and merged cells. Formula evaluation and visual formatting are outside this mode. |
+| TXT, LOG, Markdown, CSV, TSV, JSON, JSONL, XML, RSS, Atom, YAML, TOML, INI, RST, AsciiDoc, SRT, VTT | Decode strictly with UTF-8, BOM-marked UTF-16 or an explicit charset. Structured text can be represented as a fenced source block to retain the content. Ordinary rectangular CSV/TSV becomes a table. Markdown with embedded or linked visual content goes to review. |
+| Static HTML, text-only EPUB and EML, text-only Jupyter notebooks | Convert supported static HTML and EPUB chapters. A plain EML includes its headers and body. Jupyter notebooks preserve source and textual output as JSON. Scripts, images, rich output, attachments, links required to retrieve content and unresolved resources go to review. |
+| ZIP | Check members recursively. A complete archive produces one note. An excluded member puts the archive on the follow-up list, with member names and reasons in the reports. |
+| Raster, audio/video, Outlook MSG, XLS and other legacy formats | Report OCR, external processing or incomplete coverage. Some can be converted separately with the existing best-effort Core commands after reviewing the source. |
+
+Local-only mode uses no OCR, AI model, cloud service, plugin, URL fetch or automatic dependency installation. Layout and appearance can change when represented as Markdown. Treat the report as a conservative check of supported content, and keep the source for other uses. Inputs are limited to 256 MiB per file. ZIPs have shared limits of three levels, 1,000 members and 512 MiB declared expansion per source. The output filesystem must support creating hard links for exclusive publication.
+
 ## Installation
 
 To install MarkItDown, use pip: `pip install 'markitdown-gc[all]'`. Alternatively, you can install it from the source:

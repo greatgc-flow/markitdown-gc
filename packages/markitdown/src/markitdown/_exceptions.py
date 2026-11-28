@@ -85,3 +85,14 @@ class FileConversionException(MarkItDownException):
                             )
 
         super().__init__(message)
+
+
+class _LocalReview(Exception):
+    """An input needs separate handling before it can be published as complete."""
+
+    def __init__(self, reason, *, member=None, detail=None, members=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.member = member
+        self.detail = detail
+        self.members = members

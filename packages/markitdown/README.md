@@ -33,6 +33,15 @@ pip install -e packages/markitdown
 
 ## Usage
 
+For a local-only batch with a separate list of files that need OCR or manual review:
+
+```sh
+markitdown-gc --local-only --dry-run ./inbox
+markitdown-gc --local-only ./inbox -o ./markdown
+```
+
+Completed notes go to `Complete/`. Each run saves `exceptions.csv` and `results.json` under `Reports/`. See the [local-only format policy](https://github.com/greatgc-flow/markitdown-gc#local-only-batch-conversion) for coverage and limits.
+
 ### Command-Line
 
 ```bash
