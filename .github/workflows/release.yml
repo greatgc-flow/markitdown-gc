@@ -2,6 +2,7 @@ name: Release
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -20,7 +21,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
         run: |
+          if [[ "$REF_TYPE" != tag || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Run the release workflow from an existing version tag."
+            exit 1
+          fi
           ok=$(gh run list --workflow tests.yml --branch main --event push --commit "$SHA" --status success --json databaseId --jq length)
           if [ "$ok" -lt 1 ]; then
             echo "::error::No successful tests.yml push run on main for $SHA; tag a main commit whose push run passed (rerun failed jobs if needed)."
