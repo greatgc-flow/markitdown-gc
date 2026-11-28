@@ -325,8 +325,18 @@ def _local_tag(element):
     return element.tag.rsplit("}", 1)[-1]
 
 
-def _unsupported_office_node(element, suffix):
+def _unsupported_office_node(element, suffix, name):
     tag = _local_tag(element)
+    if (
+        suffix == ".pptx"
+        and tag == "fld"
+        and name.startswith(
+            ("ppt/slideLayouts/", "ppt/slideMasters/", "ppt/notesMasters/")
+        )
+        and element.get("type") in {"slidenum", "datetimeFigureOut"}
+    ):
+        # Stock master placeholders do not represent text in an actual slide.
+        return False
     if tag in _XML_NODES[suffix]:
         return True
     if suffix == ".hwpx" and tag == "cellSpan":
@@ -411,7 +421,7 @@ def _office(data, suffix):
             root = _bounded_xml(archive, name)
             for element in root.iter():
                 tag = _local_tag(element)
-                if _unsupported_office_node(element, suffix):
+                if _unsupported_office_node(element, suffix, name):
                     raise NeedsReview(
                         "office_content_requires_review", detail=f"{name}: {tag}"
                     )

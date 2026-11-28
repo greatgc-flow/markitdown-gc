@@ -118,6 +118,32 @@ def test_workbook_retains_formula_and_cell_address():
     assert "| B2 | value |" in result
 
 
+def test_pptx_stock_placeholders_allow_text_and_simple_tables():
+    from pptx import Presentation
+    from pptx.oxml.xmlchemy import OxmlElement
+    from pptx.util import Inches
+
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "Text slide"
+    placement = (Inches(1), Inches(1), Inches(4), Inches(2))
+    table = slide.shapes.add_table(2, 2, *placement).table
+    table.cell(0, 0).text = "Name"
+    table.cell(1, 0).text = "Data"
+    data = io.BytesIO()
+    presentation.save(data)
+    result = local_markdown(data.getvalue(), ".pptx")
+    assert "Text slide" in result and "| Data" in result
+
+    active_field = OxmlElement("a:fld")
+    active_field.set("type", "slidenum")
+    slide.shapes.title.text_frame.paragraphs[0]._p.append(active_field)
+    data = io.BytesIO()
+    presentation.save(data)
+    with pytest.raises(NeedsReview, match="office_content_requires_review"):
+        local_markdown(data.getvalue(), ".pptx")
+
+
 def test_local_html_and_email_require_separate_handling_for_media():
     assert "# Hello" in local_markdown(b"<h1>Hello</h1>", ".html")
     with pytest.raises(NeedsReview, match="html_content_requires_review"):
