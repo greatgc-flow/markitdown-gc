@@ -5,6 +5,7 @@ import socket
 import struct
 import sys
 import zipfile
+import zlib
 
 import pytest
 from openpyxl import Workbook
@@ -170,3 +171,15 @@ def test_text_hwp5_and_unknown_body_records():
     struct.pack_into("<I", source, section + len(first), padding << 20 | 77)
     with pytest.raises(NeedsReview, match="hwp_content_requires_review"):
         local_markdown(bytes(source), ".hwp")
+
+
+def test_hwp_raw_deflate_trailer_must_match():
+    from markitdown._local_hwp import _inflate
+
+    body = b"layout"
+    compressor = zlib.compressobj(wbits=-15)
+    compressed = compressor.compress(body) + compressor.flush()
+    trailer = struct.pack("<II", zlib.crc32(body), len(body))
+    assert _inflate(compressed + trailer, 100) == body
+    with pytest.raises(NeedsReview, match="invalid_or_unverified_format"):
+        _inflate(compressed + trailer[:-1], 100)

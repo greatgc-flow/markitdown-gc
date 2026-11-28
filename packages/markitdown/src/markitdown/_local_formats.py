@@ -272,7 +272,14 @@ def _delimited(text, suffix):
             width = len(row)
             if not width:
                 return fenced(text, suffix[1:])
-        if len(row) != width or (len(result) + 1) * width > _MAX_CELLS:
+        if (
+            len(row) != width
+            or (len(result) + 1) * width > _MAX_CELLS
+            or any(
+                value != value.strip() or "\r" in value or "\n" in value
+                for value in row
+            )
+        ):
             return fenced(text, suffix[1:])
         result.append("| " + " | ".join(map(_cell, row)) + " |")
     return "\n".join(
@@ -284,6 +291,8 @@ def _html_markdown(data, charset):
     text = _decode(data, charset)
     soup = BeautifulSoup(text, "html.parser")
     for tag in soup.find_all(True):
+        if tag.name == "meta" and tag.get("http-equiv", "").lower() == "refresh":
+            raise NeedsReview("html_redirect")
         if (
             tag.name not in _READABLE_HTML
             or (
@@ -441,7 +450,13 @@ def _workbook(data):
                                 "spreadsheet_cell_requires_review",
                                 detail=cell.coordinate,
                             )
-                        rows.append(f"| {cell.coordinate} | {_cell(cell.value)} |")
+                        value = cell.value
+                        if isinstance(value, str) and (
+                            value != value.strip()
+                            or any(char in value for char in "\n\r\t")
+                        ):
+                            value = json.dumps(value, ensure_ascii=False)
+                        rows.append(f"| {cell.coordinate} | {_cell(value)} |")
             state = "" if sheet.sheet_state == "visible" else f" ({sheet.sheet_state})"
             result.append(
                 f"## {_cell(sheet.title)}{state}\n\n| Cell | Value |\n| --- | --- |\n"

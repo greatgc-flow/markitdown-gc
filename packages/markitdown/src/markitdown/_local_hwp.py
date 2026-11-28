@@ -76,7 +76,10 @@ def _inflate(data, limit):
         raise NeedsReview("invalid_or_unverified_format") from None
     if len(payload) > limit:
         raise NeedsReview("inspection_limit")
-    if not inflater.eof or inflater.unused_data:
+    # Standard HWP writers may append a CRC-32 and uncompressed size to the raw
+    # stream. Accept the trailer only when it describes these exact bytes.
+    trailer = struct.pack("<II", zlib.crc32(payload), len(payload))
+    if not inflater.eof or inflater.unused_data not in (b"", trailer):
         raise NeedsReview("invalid_or_unverified_format")
     return payload
 
