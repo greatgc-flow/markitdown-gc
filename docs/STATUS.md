@@ -1,6 +1,10 @@
 # Project Status
 
-Current version: **0.3.9** (see [`__about__.py`](../packages/markitdown/src/markitdown/__about__.py)).
+Current version: **0.3.11** (see [`__about__.py`](../packages/markitdown/src/markitdown/__about__.py)).
+
+Changes in 0.3.11:
+
+- `markitdown-gc --local-only` previews and converts complete local documents and reports files that require OCR or manual handling in `exceptions.csv` and `results.json`. See the [format and batch guide](../README.md#local-only-batch-conversion).
 
 Changes in 0.3.9:
 
@@ -38,3 +42,5 @@ Changes in 0.3.7:
 On `main`, tag the version as `vX.Y.Z`. The [`release.yml`](../.github/workflows/release.yml) workflow builds distributions, verifies the tag matches the package version, and publishes to PyPI using trusted publishing; it also attaches distributions to the GitHub Release.
 
 The release workflow requires a successful [`tests.yml`](../.github/workflows/tests.yml) **push run on `main`** for the tagged commit (`gate` job; PR runs skip `tests-arm` and manual runs do not count); if only infra-flaky jobs failed, rerun them before tagging.
+
+For an existing tag whose creation did not trigger a run, dispatch `gh workflow run release.yml --ref vX.Y.Z`. Dispatch accepts only a version tag and performs the same main-branch CI, version and artifact checks.

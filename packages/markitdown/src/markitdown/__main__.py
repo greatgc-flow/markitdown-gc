@@ -37,12 +37,18 @@ def main():
         sys.stderr.write(conflict + "\n")
         sys.exit(1)
 
+    if sys.argv[1:2] == ["--local-only"]:
+        from ._local_batch import main as local_batch
+
+        sys.exit(local_batch(sys.argv[2:]))
+
     parser = argparse.ArgumentParser(
         description="Convert various file formats to markdown.",
         prog="markitdown-gc",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         usage="%(prog)s [OPTIONS] [FILE]",
-        epilog="AI agents / quick start: markitdown-gc --guide   (OCR triage: markitdown-gc --guide ocr)",
+        epilog="Local batch: markitdown-gc --local-only --help\n"
+        "AI agents / quick start: markitdown-gc --guide   (OCR triage: markitdown-gc --guide ocr)",
     )
 
     parser.add_argument(
