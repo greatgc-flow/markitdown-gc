@@ -1,6 +1,10 @@
 # Project Status
 
-Current version: **0.3.11** (see [`__about__.py`](../packages/markitdown/src/markitdown/__about__.py)).
+Current source version: **0.3.12** (see [`__about__.py`](../packages/markitdown/src/markitdown/__about__.py)).
+
+Changes in 0.3.12:
+
+- `markitdown-gc --organize-originals` previews and applies local transfers from conversion reports. It preserves relative paths, checks the original and Markdown bytes, and records the outcome of each transfer. Mixed ZIP files stay in place while selected OCR members are copied with their nested paths. See [Organize original files after conversion](../README.md#organize-original-files-after-conversion).
 
 Changes in 0.3.11:
 
