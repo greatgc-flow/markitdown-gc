@@ -78,6 +78,20 @@ markitdown-gc --local-only ./legacy-text --charset cp949 -o ./markdown
 
 Files eligible for complete conversion go into `Complete/`. Each conversion run creates `Reports/<run>/results.json` and an Excel-friendly UTF-8 `exceptions.csv` with a reason and follow-up for each exclusion, file error, or ZIP member that needs attention. Inputs stay in place. Relative paths are standard, and `--full-paths` adds a source path that can be opened directly. An identical note is reused, and a different existing note is reported as a conflict. Preview performs the same content checks and writes its JSON report to stdout. Exit status `0` includes ordinary exclusions, while `2` signals bad arguments or an input/output or conversion error.
 
+### Organize original files after conversion
+
+Create a conversion report with `--full-paths`, then pass that run's `results.json` to `--organize-originals`.
+
+```sh
+markitdown-gc --local-only ./inbox -o ./markdown --full-paths
+markitdown-gc --organize-originals move-ocr --report ./markdown/Reports/RUN_ID/results.json -o ./ocr-work
+markitdown-gc --organize-originals move-ocr --report ./markdown/Reports/RUN_ID/results.json -o ./ocr-work --apply PLAN_ID
+```
+
+Choose `move-complete` for originals with a verified, complete note, `move-ocr` for confirmed OCR inputs, `copy-ocr` for an OCR work copy, or `move-pending` for unresolved standalone originals. The first command in this sequence converts files. The second previews paths, collisions and actions without writing files. Supply its `plan` value in the third command to apply the same selection. An existing different file or a changed original is left in place. The plan reports the original relative folder layout and preserves it during transfer. Use repeatable `--exclude` options on a subsequent conversion if the transfer folders are under the selected input tree.
+
+OCR members of a ZIP are copied out using their nested names. A completed ZIP can be moved as one original. The result gives a local JSON Lines journal for applied transfers. The journal contains full source and destination paths and records any recovery location. Converted Markdown remains at its original output path.
+
 | Input | Local-only policy |
 | --- | --- |
 | Text PDF | Copy the verified existing text with page boundaries. A scanned or mixed page excludes the entire PDF. Unresolved layers, attachments, protected files and incomplete inspections are reported. |

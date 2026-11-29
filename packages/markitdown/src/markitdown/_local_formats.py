@@ -1,6 +1,7 @@
 """Conservative, deterministic readers for the local-only batch."""
 
 import csv
+import hashlib
 import html
 import io
 import json
@@ -619,8 +620,9 @@ def _archive(data, charset, depth, budget):
             ):
                 raise NeedsReview("inspection_limit", member=item.filename)
             try:
+                payload = archive.read(item)
                 body = local_markdown(
-                    archive.read(item),
+                    payload,
                     PurePosixPath(item.filename).suffix.lower(),
                     charset=charset,
                     depth=depth + 1,
@@ -638,6 +640,9 @@ def _archive(data, charset, depth, budget):
                             reason=issue["reason"],
                             member=member,
                             detail=issue["detail"],
+                            member_chain=[item.filename, *issue.get("member_chain", [])],
+                            member_sha256=issue.get("member_sha256")
+                            if error.members else hashlib.sha256(payload).hexdigest(),
                         )
                     )
             except INVALID_FORMAT_ERRORS:
