@@ -143,6 +143,16 @@ def _sync_directory(path):
             os.close(fd)
 
 
+def _sync_directory_chain(path):
+    # A durable file link also needs its parent entries to survive a crash.
+    # Check the full tree on retries after an interrupted directory creation.
+    device = path.stat().st_dev
+    for directory in (path, *path.parents):
+        if directory.stat().st_dev != device:
+            break
+        _sync_directory(directory)
+
+
 def _copy_payload(row, stream):
     source = Path(row["source"])
     if row["member"]:
@@ -225,8 +235,8 @@ def _finish_move(row, journal):
         source.rename(held)
         if (
             _matches(held, row["sha256"])
-            and _matches(target, row["target_sha256"])
             and _notes_match(row)
+            and _matches(target, row["target_sha256"])
         ):
             held.unlink()
             return {"status": "moved"}
@@ -251,7 +261,11 @@ def _apply(row, journal):
         copied = _copy(row)
         if copied not in {"copied", "already_present"} or row["operation"] == "copy":
             return {**row, "status": copied}
-        _sync_directory(Path(row["target"]).parent)
+        target = Path(row["target"])
+        if copied == "already_present" and os.name != "nt":
+            with target.open("rb") as handle:
+                os.fsync(handle.fileno())
+        _sync_directory_chain(target.parent)
         return {**row, **_finish_move(row, journal)}
     except (
         OSError,
@@ -322,8 +336,8 @@ def organize_originals(
         dir=journal_root,
         delete=False,
     ) as handle:
-        _sync_directory(journal_root)
         _record(handle, {"event": "start", "plan": token, "count": len(rows)})
+        _sync_directory_chain(journal_root)
         applied = []
         for row in rows:
             result = _apply(row, handle)

@@ -133,3 +133,43 @@ def test_cli_limits_ocr_transfer_to_its_reason_and_keeps_nested_members(
         == "Original readable text"
     )
     assert other.exists()
+
+
+def test_move_leaves_original_when_new_destination_ancestor_cannot_be_synced(
+    tmp_path, monkeypatch
+):
+    from markitdown import source_organization
+
+    original = tmp_path / "source.txt"
+    original.write_text("original data")
+    journal = tmp_path / "journal"
+    journal.mkdir()
+    destination = tmp_path / "output" / "moved"
+    entries = [candidate(original, "contracts/2025/source.txt")]
+    preview = organize_originals(entries, destination, move=True)
+
+    def cannot_sync_parent(path):
+        if path == destination.parent:
+            raise OSError("Could not sync a parent directory")
+
+    monkeypatch.setattr(source_organization, "_sync_directory", cannot_sync_parent)
+    applied = organize_originals(
+        entries,
+        destination,
+        move=True,
+        expected_plan=preview["plan"],
+        journal_dir=journal,
+    )
+    assert applied["rows"][0]["status"] == "io_error"
+    assert original.read_text() == "original data"
+    assert '"event": "claim"' not in Path(applied["journal"]).read_text()
+    retry = organize_originals(entries, destination, move=True)
+    applied = organize_originals(
+        entries,
+        destination,
+        move=True,
+        expected_plan=retry["plan"],
+        journal_dir=journal,
+    )
+    assert applied["rows"][0]["status"] == "io_error"
+    assert original.read_text() == "original data"
