@@ -42,6 +42,11 @@ def main():
 
         sys.exit(local_batch(sys.argv[2:]))
 
+    if sys.argv[1:2] == ["--organize-originals"]:
+        from ._organize_cli import main as organize
+
+        sys.exit(organize(sys.argv[2:]))
+
     parser = argparse.ArgumentParser(
         description="Convert various file formats to markdown.",
         prog="markitdown-gc",

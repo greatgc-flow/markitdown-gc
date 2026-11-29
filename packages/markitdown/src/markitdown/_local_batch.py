@@ -67,7 +67,9 @@ def _link(path):
     return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
 
 
-def _walk(root, output):
+def _walk(root, excluded):
+    if any(_inside(root, directory) for directory in excluded):
+        return
     if _link(root) or any(_link(parent) for parent in root.parents):
         yield root, "symlink_or_junction"
     elif not root.is_dir():
@@ -78,7 +80,9 @@ def _walk(root, output):
             current = Path(folder)
             for name in sorted(dirs):
                 directory = current / name
-                if _inside(directory, output):
+                if name.startswith((".markitdown-hold-", ".markitdown-copy-")) or any(
+                    _inside(directory, value) for value in excluded
+                ):
                     dirs.remove(name)
                 elif _link(directory):
                     dirs.remove(name)
@@ -90,13 +94,13 @@ def _walk(root, output):
             yield Path(error.filename or root), "read_error"
 
 
-def _discovered(inputs, output):
+def _discovered(inputs, excluded):
     seen = set()
     for root in sorted(set(inputs), key=lambda item: (len(item.parts), str(item))):
         parent = root if root.is_dir() and not _link(root) else root.parent
         code = hashlib.sha256(os.fsencode(str(parent))).hexdigest()[:16]
-        for path, skip in _walk(root, output):
-            if path in seen or _inside(path, output):
+        for path, skip in _walk(root, excluded):
+            if path in seen or any(_inside(path, directory) for directory in excluded):
                 continue
             seen.add(path)
             relative = path.relative_to(parent)
@@ -158,8 +162,16 @@ def _publish(output, relative, markdown):
                 or target.read_bytes() != payload
             ):
                 raise NeedsReview("output_conflict") from None
-            return "reused", target.relative_to(output).as_posix()
-        return "saved", target.relative_to(output).as_posix()
+            return (
+                "reused",
+                target.relative_to(output).as_posix(),
+                hashlib.sha256(payload).hexdigest(),
+            )
+        return (
+            "saved",
+            target.relative_to(output).as_posix(),
+            hashlib.sha256(payload).hexdigest(),
+        )
     finally:
         if staged is not None:
             staged.unlink(missing_ok=True)
@@ -180,8 +192,8 @@ def _row(path, relative, skip, output, charset, full_paths):
         markdown = local_markdown(data, path.suffix.lower(), charset=charset)
         record.update(status="eligible", reason="complete")
         if output is not None:
-            status, note = _publish(output, relative, markdown)
-            record.update(status=status, output=note)
+            status, note, note_hash = _publish(output, relative, markdown)
+            record.update(status=status, output=note, output_sha256=note_hash)
     except NeedsReview as error:
         record.update(
             status="review",
@@ -265,6 +277,12 @@ def main(argv):
         "--charset", help="Explicit encoding for text inputs, for example cp949."
     )
     parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="Exclude a local path from discovery.",
+    )
+    parser.add_argument(
         "--full-paths", action="store_true", help="Include full local source paths."
     )
     args = parser.parse_args(argv)
@@ -288,6 +306,7 @@ def main(argv):
         if args.charset:
             b"".decode(args.charset)
         inputs = [_path(path) for path in paths]
+        excluded = [_path(path) for path in args.exclude]
         output = _path(args.output_dir) if args.output_dir else None
         if output:
             _check_destination(output, output)
@@ -297,7 +316,7 @@ def main(argv):
                 )
     except (ValueError, LookupError, OSError, NeedsReview) as error:
         parser.error(str(error))
-    discovered = list(_discovered(inputs, output))
+    discovered = list(_discovered(inputs, [output, *excluded]))
 
     def key(relative):
         return unicodedata.normalize("NFC", relative.as_posix()).casefold()
