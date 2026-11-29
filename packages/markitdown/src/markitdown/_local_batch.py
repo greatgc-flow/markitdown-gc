@@ -80,7 +80,9 @@ def _walk(root, excluded):
             current = Path(folder)
             for name in sorted(dirs):
                 directory = current / name
-                if any(_inside(directory, value) for value in excluded):
+                if name.startswith((".markitdown-hold-", ".markitdown-copy-")) or any(
+                    _inside(directory, value) for value in excluded
+                ):
                     dirs.remove(name)
                 elif _link(directory):
                     dirs.remove(name)
@@ -160,8 +162,16 @@ def _publish(output, relative, markdown):
                 or target.read_bytes() != payload
             ):
                 raise NeedsReview("output_conflict") from None
-            return "reused", target.relative_to(output).as_posix(), hashlib.sha256(payload).hexdigest()
-        return "saved", target.relative_to(output).as_posix(), hashlib.sha256(payload).hexdigest()
+            return (
+                "reused",
+                target.relative_to(output).as_posix(),
+                hashlib.sha256(payload).hexdigest(),
+            )
+        return (
+            "saved",
+            target.relative_to(output).as_posix(),
+            hashlib.sha256(payload).hexdigest(),
+        )
     finally:
         if staged is not None:
             staged.unlink(missing_ok=True)
@@ -266,7 +276,12 @@ def main(argv):
     parser.add_argument(
         "--charset", help="Explicit encoding for text inputs, for example cp949."
     )
-    parser.add_argument("--exclude", action="append", default=[], help="Exclude a local path from discovery.")
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="Exclude a local path from discovery.",
+    )
     parser.add_argument(
         "--full-paths", action="store_true", help="Include full local source paths."
     )

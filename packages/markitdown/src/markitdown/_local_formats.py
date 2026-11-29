@@ -640,9 +640,15 @@ def _archive(data, charset, depth, budget):
                             reason=issue["reason"],
                             member=member,
                             detail=issue["detail"],
-                            member_chain=[item.filename, *issue.get("member_chain", [])],
-                            member_sha256=issue.get("member_sha256")
-                            if error.members else hashlib.sha256(payload).hexdigest(),
+                            member_chain=[
+                                item.filename,
+                                *issue.get("member_chain", []),
+                            ],
+                            member_sha256=(
+                                issue.get("member_sha256")
+                                if error.members
+                                else hashlib.sha256(payload).hexdigest()
+                            ),
                         )
                     )
             except INVALID_FORMAT_ERRORS:

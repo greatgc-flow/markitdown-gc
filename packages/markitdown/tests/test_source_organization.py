@@ -55,7 +55,10 @@ def test_changes_and_collisions_cannot_move_originals(tmp_path):
     note.write_text("markdown")
     dest.mkdir()
     (dest / "source.txt").write_text("user file")
-    assert organize_originals(entries, dest, move=True)["rows"][0]["status"] == "destination_conflict"
+    assert (
+        organize_originals(entries, dest, move=True)["rows"][0]["status"]
+        == "destination_conflict"
+    )
     assert source.read_text() == "before"
     assert (dest / "source.txt").read_text() == "user file"
 
@@ -83,7 +86,9 @@ def test_archive_member_copy_and_collision(tmp_path):
     assert digest(source) == original
 
 
-def test_cli_limits_ocr_transfer_to_its_reason_and_keeps_nested_members(tmp_path, capsys):
+def test_cli_limits_ocr_transfer_to_its_reason_and_keeps_nested_members(
+    tmp_path, capsys
+):
     import struct
     from zipfile import ZipFile
 
@@ -123,5 +128,8 @@ def test_cli_limits_ocr_transfer_to_its_reason_and_keeps_nested_members(tmp_path
     plan = json.loads(capsys.readouterr().out)
     assert source_transfer([*args, "--apply", plan["plan"]]) == 0
     assert not completed.exists()
-    assert next((tmp_path / "done").rglob("original.txt")).read_text() == "Original readable text"
+    assert (
+        next((tmp_path / "done").rglob("original.txt")).read_text()
+        == "Original readable text"
+    )
     assert other.exists()

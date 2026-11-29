@@ -14,7 +14,6 @@ from pathlib import Path, PurePosixPath
 
 from ._exceptions import _LocalReview
 
-
 MAX_ITEMS = 10_000
 MAX_MANIFEST_BYTES = 64 * 1024**2
 _CHUNK = 1024 * 1024
@@ -23,7 +22,11 @@ _READY = {"ready", "identical_destination"}
 
 def _absolute(value):
     path = Path(value)
-    if str(value).startswith(("//", "\\\\")) or not path.is_absolute() or os.path.abspath(path) != str(path):
+    if (
+        str(value).startswith(("//", "\\\\"))
+        or not path.is_absolute()
+        or os.path.abspath(path) != str(path)
+    ):
         raise ValueError("Use a canonical absolute path.")
     return path
 
@@ -35,7 +38,7 @@ def _relative(value):
         or not path.parts
         or ".." in path.parts
         or path.as_posix() != value
-        or not all(not re.search(r'[\x00-\x1f\\:]', part) for part in path.parts)
+        or not all(not re.search(r"[\x00-\x1f\\:]", part) for part in path.parts)
     ):
         raise ValueError("Invalid relative path.")
     return path
@@ -148,7 +151,10 @@ def _copy_payload(row, stream):
 
         with source.open("rb") as handle:
             payload = handle.read(MAX_BYTES + 1)
-        if len(payload) > MAX_BYTES or hashlib.sha256(payload).hexdigest() != row["sha256"]:
+        if (
+            len(payload) > MAX_BYTES
+            or hashlib.sha256(payload).hexdigest() != row["sha256"]
+        ):
             raise OSError("Archive changed.")
         for name in row["member"]:
             with _zip(payload) as archive:
@@ -173,7 +179,9 @@ def _copy(row):
             if _matches(target, row["target_sha256"])
             else "destination_conflict"
         )
-    with tempfile.TemporaryDirectory(prefix=".markitdown-copy-", dir=target.parent) as tmp:
+    with tempfile.TemporaryDirectory(
+        prefix=".markitdown-copy-", dir=target.parent
+    ) as tmp:
         staged = Path(tmp) / "payload"
         with staged.open("xb") as handle:
             _copy_payload(row, handle)
@@ -203,7 +211,15 @@ def _finish_move(row, journal):
     hold_dir = Path(tempfile.mkdtemp(prefix=".markitdown-hold-", dir=source.parent))
     held = hold_dir / source.name
     try:
-        _record(journal, {"event": "claim", "source": str(source), "held": str(held), "target": str(target)})
+        _record(
+            journal,
+            {
+                "event": "claim",
+                "source": str(source),
+                "held": str(held),
+                "target": str(target),
+            },
+        )
         if not _safe(source):
             return {"status": "source_changed"}
         source.rename(held)
@@ -237,11 +253,20 @@ def _apply(row, journal):
             return {**row, "status": copied}
         _sync_directory(Path(row["target"]).parent)
         return {**row, **_finish_move(row, journal)}
-    except (OSError, ValueError, RuntimeError, KeyError, _LocalReview, zipfile.BadZipFile):
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        _LocalReview,
+        zipfile.BadZipFile,
+    ):
         return {**row, "status": "io_error"}
 
 
-def organize_originals(items, destination, *, move, expected_plan=None, journal_dir=None):
+def organize_originals(
+    items, destination, *, move, expected_plan=None, journal_dir=None
+):
     """Return a read-only plan, or apply it when the caller supplies its exact identifier.
 
     Each item describes one file or an explicitly selected archive member. A move
@@ -252,21 +277,23 @@ def organize_originals(items, destination, *, move, expected_plan=None, journal_
     if not isinstance(items, list) or len(items) > MAX_ITEMS:
         raise ValueError(f"Select up to {MAX_ITEMS} originals per operation.")
     entries = [_entry(item, root, move) for item in items]
-    keys = [
-        unicodedata.normalize("NFC", row["relative"]).casefold()
-        for row in entries
-    ]
+    keys = [unicodedata.normalize("NFC", row["relative"]).casefold() for row in entries]
     collisions = Counter(keys)
     targets = set(keys)
     source_paths = {os.path.normcase(row["source"]) for row in entries}
     rows = [
         {
             **row,
-            "status": "destination_conflict"
-            if collisions[key] > 1
-            or os.path.normcase(row["target"]) in source_paths
-            or any(parent.as_posix() in targets for parent in PurePosixPath(key).parents)
-            else _status(row),
+            "status": (
+                "destination_conflict"
+                if collisions[key] > 1
+                or os.path.normcase(row["target"]) in source_paths
+                or any(
+                    parent.as_posix() in targets
+                    for parent in PurePosixPath(key).parents
+                )
+                else _status(row)
+            ),
         }
         for row, key in zip(entries, keys)
     ]
@@ -281,13 +308,19 @@ def organize_originals(items, destination, *, move, expected_plan=None, journal_
         }
     if not any(row["status"] in _READY for row in rows):
         return {"status": "nothing_to_do", "plan": token, "rows": rows}
-    journal_root = _absolute(journal_dir) if journal_dir else root / ".markitdown-transfers"
+    journal_root = (
+        _absolute(journal_dir) if journal_dir else root / ".markitdown-transfers"
+    )
     if not _safe(journal_root):
         raise ValueError("Unsafe journal directory.")
     journal_root.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", prefix="originals-", suffix=".jsonl",
-        dir=journal_root, delete=False,
+        mode="w",
+        encoding="utf-8",
+        prefix="originals-",
+        suffix=".jsonl",
+        dir=journal_root,
+        delete=False,
     ) as handle:
         _sync_directory(journal_root)
         _record(handle, {"event": "start", "plan": token, "count": len(rows)})

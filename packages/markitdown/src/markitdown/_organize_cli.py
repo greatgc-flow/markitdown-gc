@@ -35,7 +35,9 @@ def _candidates(report, files, mode):
                 if member["reason"] == "ocr_required" and member.get("member_sha256"):
                     yield {
                         **item,
-                        "relative": "/".join([item["relative"], *member["member_chain"]]),
+                        "relative": "/".join(
+                            [item["relative"], *member["member_chain"]]
+                        ),
                         "member": member["member_chain"],
                         "member_sha256": member["member_sha256"],
                     }
@@ -49,9 +51,17 @@ def main(argv):
         description="Preview or apply a local transfer of original files.",
     )
     parser.add_argument("mode", choices=MODES)
-    parser.add_argument("--report", required=True, help="Local batch results.json written with --full-paths.")
+    parser.add_argument(
+        "--report",
+        required=True,
+        help="Local batch results.json written with --full-paths.",
+    )
     parser.add_argument("-o", "--destination", required=True)
-    parser.add_argument("--apply", metavar="PLAN", help="Apply the identifier from an unchanged preview.")
+    parser.add_argument(
+        "--apply",
+        metavar="PLAN",
+        help="Apply the identifier from an unchanged preview.",
+    )
     args = parser.parse_args(argv)
     try:
         report = _path(args.report)
@@ -63,19 +73,26 @@ def main(argv):
             raise ValueError("The report exceeds the maximum supported size.")
         data = json.loads(raw)
         files = data["files"]
-        if data["schema"] != 1 or data["mode"] != "convert" or not isinstance(files, list):
+        if (
+            data["schema"] != 1
+            or data["mode"] != "convert"
+            or not isinstance(files, list)
+        ):
             raise ValueError("Select a local conversion report.")
         if files and not all("source_path" in row for row in files):
             raise ValueError("Create a new conversion report with --full-paths.")
         result = organize_originals(
-            list(_candidates(report, files, args.mode)), _path(args.destination),
-            move=args.mode != "copy-ocr", expected_plan=args.apply,
+            list(_candidates(report, files, args.mode)),
+            _path(args.destination),
+            move=args.mode != "copy-ocr",
+            expected_plan=args.apply,
         )
     except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False))
     if result["status"] == "plan_changed" or any(
-        row["status"] not in {"ready", "identical_destination", "copied", "moved", "already_present"}
+        row["status"]
+        not in {"ready", "identical_destination", "copied", "moved", "already_present"}
         for row in result["rows"]
     ):
         return 2
